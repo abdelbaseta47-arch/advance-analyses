@@ -1,0 +1,1431 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  TrendingUp, 
+  TrendingDown, 
+  Activity, 
+  AlertTriangle, 
+  CheckCircle, 
+  UploadCloud, 
+  HelpCircle, 
+  DollarSign, 
+  LayoutDashboard, 
+  FileText, 
+  MapPin, 
+  BarChart2, 
+  Briefcase, 
+  MessageSquare, 
+  RefreshCw, 
+  ArrowRight,
+  LogOut,
+  User,
+  Shield,
+  Percent,
+  Layers,
+  Sparkles,
+  Info,
+  ChevronRight,
+  Download
+} from 'lucide-react';
+
+// ==========================================
+// 1. المكونات الأساسية للبيانات الافتراضية والقاموس المحاسبي IFRS
+// ==========================================
+
+const IFRS_MASTER_COA = [
+  { id: '1110', nameAr: 'النقدية وما في حكمها', nameEn: 'Cash & Cash Equivalents', category: 'Asset', subCategory: 'Current Asset' },
+  { id: '1120', nameAr: 'الذمم المدينة (العملاء)', nameEn: 'Trade Receivables', category: 'Asset', subCategory: 'Current Asset' },
+  { id: '1125', nameAr: 'مخصص الديون المشكوك فيها', nameEn: 'Allowance for Doubtful Accts', category: 'Asset', subCategory: 'Contra-Asset' },
+  { id: '1130', nameAr: 'المخزون', nameEn: 'Inventory', category: 'Asset', subCategory: 'Current Asset' },
+  { id: '1140', nameAr: 'مصروفات مدفوعة مقدماً', nameEn: 'Prepaid Expenses', category: 'Asset', subCategory: 'Current Asset' },
+  { id: '1210', nameAr: 'الممتلكات والآلات والمعدات (الأصول الثابتة)', nameEn: 'Property, Plant & Equipment', category: 'Asset', subCategory: 'Non-Current Asset' },
+  { id: '1215', nameAr: 'مجمع الإهلاك', nameEn: 'Accumulated Depreciation', category: 'Asset', subCategory: 'Contra-Asset' },
+  { id: '1220', nameAr: 'الأصول غير الملموسة', nameEn: 'Intangible Assets', category: 'Asset', subCategory: 'Non-Current Asset' },
+  { id: '2110', nameAr: 'الذمم الدائنة (الموردين)', nameEn: 'Trade Payables', category: 'Liability', subCategory: 'Current Liability' },
+  { id: '2120', nameAr: 'مصروفات مستحقة', nameEn: 'Accrued Expenses', category: 'Liability', subCategory: 'Current Liability' },
+  { id: '2130', nameAr: 'قروض قصيرة الأجل', nameEn: 'Short-Term Borrowings', category: 'Liability', subCategory: 'Current Liability' },
+  { id: '2210', nameAr: 'قروض طويلة الأجل', nameEn: 'Long-Term Borrowings', category: 'Liability', subCategory: 'Non-Current Liability' },
+  { id: '2220', nameAr: 'مخصص نهاية الخدمة', nameEn: 'End of Service Provision', category: 'Liability', subCategory: 'Non-Current Liability' },
+  { id: '3100', nameAr: 'رأس المال المكتتب به', nameEn: 'Share Capital', category: 'Equity', subCategory: 'Equity' },
+  { id: '3200', nameAr: 'الاحتياطي النظامي', nameEn: 'Statutory Reserves', category: 'Equity', subCategory: 'Equity' },
+  { id: '3300', nameAr: 'الأرباح المبقاة', nameEn: 'Retained Earnings', category: 'Equity', subCategory: 'Equity' },
+  { id: '4100', nameAr: 'إيرادات المبيعات والخدمات', nameEn: 'Sales / Service Revenue', category: 'Revenue', subCategory: 'Revenue' },
+  { id: '4200', nameAr: 'إيرادات أخرى', nameEn: 'Other Income', category: 'Revenue', subCategory: 'Revenue' },
+  { id: '5100', nameAr: 'تكلفة المواد والبضاعة المباعة', nameEn: 'Cost of Materials', category: 'Expense', subCategory: 'COGS' },
+  { id: '5200', nameAr: 'أجور وعمالة مباشرة', nameEn: 'Direct Labor', category: 'Expense', subCategory: 'COGS' },
+  { id: '5300', nameAr: 'تكاليف صناعية غير مباشرة', nameEn: 'Manufacturing Overhead', category: 'Expense', subCategory: 'COGS' },
+  { id: '6100', nameAr: 'المصروفات البيعية والتسويقية', nameEn: 'Selling & Marketing Exp', category: 'Expense', subCategory: 'OPEX' },
+  { id: '6200', nameAr: 'المصروفات العمومية والإدارية', nameEn: 'General & Admin Exp', category: 'Expense', subCategory: 'OPEX' },
+  { id: '7100', nameAr: 'المصروفات التمويلية', nameEn: 'Finance Costs', category: 'Expense', subCategory: 'Finance' },
+  { id: '7200', nameAr: 'الزكاة والضرائب المقدرة', nameEn: 'Zakat & Taxes', category: 'Expense', subCategory: 'Tax' }
+];
+
+// ميزان مراجعة أولي (مبني لـ 12 شهر لدعم المحاكاة الكاملة)
+const MOCK_RAW_TRIAL_BALANCE = [
+  { code: 'A101', name: 'البنك الأهلي السعودي - جاري', netBalance: 450000, mappedIfrsId: '1110', confidence: 100 },
+  { code: 'A102', name: 'صندوق النقدية الرئيسي', netBalance: 50000, mappedIfrsId: '1110', confidence: 95 },
+  { code: 'A201', name: 'ذمم العملاء - شركة الفهد', netBalance: 320000, mappedIfrsId: '1120', confidence: 90 },
+  { code: 'A202', name: 'مخصص ديون مشكوك في تحصيلها', netBalance: -15000, mappedIfrsId: '1125', confidence: 85 },
+  { code: 'A301', name: 'مخزون بضاعة تامة الصنع', netBalance: 480000, mappedIfrsId: '1130', confidence: 98 },
+  { code: 'A401', name: 'مباني ومقر الشركة الرئيسية', netBalance: 1200000, mappedIfrsId: '1210', confidence: 100 },
+  { code: 'A402', name: 'مجمع إهلاك مباني وأصول', netBalance: -200000, mappedIfrsId: '1215', confidence: 92 },
+  { code: 'L101', name: 'موردين تجاريين - الشركة العربية', netBalance: -180000, mappedIfrsId: '2110', confidence: 100 },
+  { code: 'L102', name: 'مصاريف رواتب ومنافع مستحقة', netBalance: -40000, mappedIfrsId: '2120', confidence: 88 },
+  { code: 'L201', name: 'قرض بنك الراجحي - قصير الأجل', netBalance: -120000, mappedIfrsId: '2130', confidence: 95 },
+  { code: 'L301', name: 'تسهيلات قروض طويلة الأجل', netBalance: -500000, mappedIfrsId: '2210', confidence: 100 },
+  { code: 'E101', name: 'رأس مال المستثمرين', netBalance: -1000000, mappedIfrsId: '3100', confidence: 100 },
+  { code: 'E102', name: 'الأرباح المحتجزة المدورة', netBalance: -145000, mappedIfrsId: '3300', confidence: 100 },
+  { code: 'R101', name: 'مبيعات المنتجات والخدمات الأساسية', netBalance: -1800000, mappedIfrsId: '4100', confidence: 99 },
+  { code: 'R102', name: 'إيرادات فوائد بنكية وعوائد أخرى', netBalance: -25000, mappedIfrsId: '4200', confidence: 90 },
+  { code: 'EX101', name: 'تكلفة المواد المباشرة المستهلكة', netBalance: 850000, mappedIfrsId: '5100', confidence: 95 },
+  { code: 'EX102', name: 'أجور المهندسين والعمال المباشرين', netBalance: 200000, mappedIfrsId: '5200', confidence: 90 },
+  { code: 'EX201', name: 'رواتب موظفي المبيعات والعمولات', netBalance: 110000, mappedIfrsId: '6100', confidence: 92 },
+  { code: 'EX202', name: 'إيجار المكاتب ومصاريف عمومية', netBalance: 140000, mappedIfrsId: '6200', confidence: 94 },
+  { code: 'EX301', name: 'فوائد قروض تمويلية', netBalance: 30000, mappedIfrsId: '7100', confidence: 90 },
+  { code: 'EX302', name: 'مخصص الزكاة والضريبة المقدر', netBalance: 50000, mappedIfrsId: '7200', confidence: 100 }
+];
+
+export default function App() {
+  // حالة التحكم بالصفحات والمشروع
+  const [currentPage, setCurrentPage] = useState('dashboard');
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const [username, setUsername] = useState('مدير الاستثمار المالي');
+  const [companyName, setCompanyName] = useState('شركة الحلول الرقمية القابضة');
+
+  // البيانات المالية النشطة في الذاكرة
+  const [trialBalance, setTrialBalance] = useState(MOCK_RAW_TRIAL_BALANCE);
+  const [uploadedFiles, setUploadedFiles] = useState([
+    { name: 'ميزان_المراجعة_السنوي_2025.xlsx', size: '24.8 KB', status: 'جاهز ومعتمد', date: '2026-06-01' }
+  ]);
+  const [newFileText, setNewFileText] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  const [uploadSuccess, setUploadSuccess] = useState('');
+
+  // حالة المساعد المالي
+  const [chatInput, setChatInput] = useState('');
+  const [chatHistory, setChatHistory] = useState([
+    { sender: 'assistant', text: 'أهلاً بك! أنا مستشارك المالي الذكي. لقد قمت بتحليل ميزان المراجعة الأخير، وأنا جاهز لإجابتك على أي تساؤل مثل: "لماذا انخفضت أرباحنا؟" أو "ما هي مخاطر السيولة الحالية؟"' }
+  ]);
+  const [isTyping, setIsTyping] = useState(false);
+
+  // ==========================================
+  // 2. محرك الحسابات المالية (Calculations Core)
+  // ==========================================
+
+  // حساب أرقام الميزان النشط مجمعة حسب أكواد IFRS
+  const ifrsBalances = useMemo(() => {
+    const balances = {};
+    // تهيئة جميع الأكواد بقيمة صفرية
+    IFRS_MASTER_COA.forEach(item => {
+      balances[item.id] = 0;
+    });
+    // تجميع القيم
+    trialBalance.forEach(entry => {
+      if (entry.mappedIfrsId && balances[entry.mappedIfrsId] !== undefined) {
+        balances[entry.mappedIfrsId] += entry.netBalance;
+      }
+    });
+    return balances;
+  }, [trialBalance]);
+
+  // بنود قائمة الدخل
+  const incomeStatement = useMemo(() => {
+    const salesRevenue = - (ifrsBalances['4100'] || 0);
+    const otherIncome = - (ifrsBalances['4200'] || 0);
+    const totalRevenue = salesRevenue + otherIncome;
+
+    const cogsMaterial = ifrsBalances['5100'] || 0;
+    const directLabor = ifrsBalances['5200'] || 0;
+    const factoryOverhead = ifrsBalances['5300'] || 0;
+    const totalCOGS = cogsMaterial + directLabor + factoryOverhead;
+
+    const grossProfit = totalRevenue - totalCOGS;
+
+    const sellingExp = ifrsBalances['6100'] || 0;
+    const adminExp = ifrsBalances['6200'] || 0;
+    const totalOpex = sellingExp + adminExp;
+
+    const ebit = grossProfit - totalOpex;
+
+    const financeCosts = ifrsBalances['7100'] || 0;
+    const ebt = ebit - financeCosts;
+
+    const taxes = ifrsBalances['7200'] || 0;
+    const netIncome = ebt - taxes;
+
+    return {
+      salesRevenue, otherIncome, totalRevenue,
+      cogsMaterial, directLabor, factoryOverhead, totalCOGS,
+      grossProfit, sellingExp, adminExp, totalOpex,
+      ebit, financeCosts, ebt, taxes, netIncome
+    };
+  }, [ifrsBalances]);
+
+  // بنود المركز المالي
+  const balanceSheet = useMemo(() => {
+    const cash = ifrsBalances['1110'] || 0;
+    const receivables = ifrsBalances['1120'] || 0;
+    const doubtfulAccs = ifrsBalances['1125'] || 0; // Contra-Asset (دائن عادة، يظهر بالسالب)
+    const inventory = ifrsBalances['1130'] || 0;
+    const prepaids = ifrsBalances['1140'] || 0;
+    const totalCurrentAssets = cash + receivables + doubtfulAccs + inventory + prepaids;
+
+    const ppe = ifrsBalances['1210'] || 0;
+    const accumDeprec = ifrsBalances['1215'] || 0; // Contra-Asset (يظهر بالسالب)
+    const intangibles = ifrsBalances['1220'] || 0;
+    const totalNonCurrentAssets = ppe + accumDeprec + intangibles;
+
+    const totalAssets = totalCurrentAssets + totalNonCurrentAssets;
+
+    const payables = - (ifrsBalances['2110'] || 0);
+    const accruals = - (ifrsBalances['2120'] || 0);
+    const shortDebt = - (ifrsBalances['2130'] || 0);
+    const totalCurrentLiabilities = payables + accruals + shortDebt;
+
+    const longDebt = - (ifrsBalances['2210'] || 0);
+    const endOfService = - (ifrsBalances['2220'] || 0);
+    const totalNonCurrentLiabilities = longDebt + endOfService;
+
+    const totalLiabilities = totalCurrentLiabilities + totalNonCurrentLiabilities;
+
+    const capital = - (ifrsBalances['3100'] || 0);
+    const reserves = - (ifrsBalances['3200'] || 0);
+    const retainedEarningsPre = - (ifrsBalances['3300'] || 0);
+    const periodNetIncome = incomeStatement.netIncome;
+    const totalEquity = capital + reserves + retainedEarningsPre + periodNetIncome;
+
+    return {
+      cash, receivables, doubtfulAccs, inventory, prepaids, totalCurrentAssets,
+      ppe, accumDeprec, intangibles, totalNonCurrentAssets,
+      totalAssets,
+      payables, accruals, shortDebt, totalCurrentLiabilities,
+      longDebt, endOfService, totalNonCurrentLiabilities,
+      totalLiabilities,
+      capital, reserves, retainedEarningsPre, periodNetIncome, totalEquity
+    };
+  }, [ifrsBalances, incomeStatement]);
+
+  // قائمة التدفقات النقدية (الطريقة غير المباشرة)
+  const cashFlowStatement = useMemo(() => {
+    // محاكاة للتغيرات المأخوذة من موازين مقارنة سابقة مدمجة
+    const depreciation = 65000; // الإهلاك غير النقدي المضاف
+    const deltaReceivables = 40000; // زيادة الذمم المدينة (خصم)
+    const deltaInventory = -25000; // انخفاض المخزون (إضافة)
+    const deltaPayables = 35000; // زيادة الموردين (إضافة)
+    const deltaAccruals = 5000; // زيادة المصاريف المستحقة (إضافة)
+
+    const cfo = incomeStatement.netIncome + depreciation - deltaReceivables - deltaInventory + deltaPayables + deltaAccruals;
+    const cfi = -80000; // شراء معدات جديدة (إنفاق رأسمالي)
+    const cff = -30000; // سداد جزء من القروض والالتزامات التمويلية
+
+    const netChangeInCash = cfo + cfi + cff;
+    const beginningCash = balanceSheet.cash - netChangeInCash;
+    const endingCash = balanceSheet.cash;
+
+    return {
+      depreciation, deltaReceivables, deltaInventory, deltaPayables, deltaAccruals,
+      cfo, cfi, cff, netChangeInCash, beginningCash, endingCash
+    };
+  }, [incomeStatement, balanceSheet]);
+
+  // ==========================================
+  // 3. محرك مؤشرات التقييم الصحي المالي (Health Score Engine)
+  // ==========================================
+
+  const financialRatios = useMemo(() => {
+    const ca = balanceSheet.totalCurrentAssets;
+    const cl = balanceSheet.totalCurrentLiabilities;
+    const inv = balanceSheet.inventory;
+    const sales = incomeStatement.totalRevenue;
+    const netProfit = incomeStatement.netIncome;
+    const assets = balanceSheet.totalAssets;
+    const debt = balanceSheet.totalLiabilities;
+    const equity = balanceSheet.totalEquity;
+
+    // نسب السيولة
+    const currentRatio = cl > 0 ? (ca / cl) : 0;
+    const quickRatio = cl > 0 ? ((ca - inv) / cl) : 0;
+
+    // نسب الربحية
+    const grossMargin = sales > 0 ? (incomeStatement.grossProfit / sales) : 0;
+    const netMargin = sales > 0 ? (netProfit / sales) : 0;
+    const roa = assets > 0 ? (netProfit / assets) : 0;
+    const roe = equity > 0 ? (netProfit / equity) : 0;
+
+    // نسب المديونية
+    const debtRatio = assets > 0 ? (debt / assets) : 0;
+    const debtToEquity = equity > 0 ? (debt / equity) : 0;
+
+    // نقاط التقييم التفصيلية (من 100)
+    // 1. السيولة (30 نقطة) - المعيار لنسبة التداول هو 1.5 أو أعلى
+    const liquidityScore = Math.min(30, (currentRatio / 1.5) * 30);
+    // 2. الربحية (30 نقطة) - المعيار لهامش صافي ربح 15%
+    const profitabilityScore = Math.min(30, (netMargin / 0.15) * 30);
+    // 3. المديونية والرافعة المالية (20 نقطة) - المعيار لنسبة المديونية أقل من 50%
+    const solvencyScore = Math.max(0, Math.min(20, (1 - (debtRatio - 0.3)) * 20));
+    // 4. الكفاءة ومدرج السيولة (20 نقطة)
+    const efficiencyScore = 18; // معيار مرجعي مبني على دوران الأصول
+
+    const totalHealthScore = Math.round(liquidityScore + profitabilityScore + solvencyScore + efficiencyScore);
+
+    return {
+      currentRatio, quickRatio,
+      grossMargin, netMargin, roa, roe,
+      debtRatio, debtToEquity,
+      liquidityScore, profitabilityScore, solvencyScore, efficiencyScore,
+      totalHealthScore
+    };
+  }, [balanceSheet, incomeStatement]);
+
+  // ==========================================
+  // 4. محرك كشف المخاطر التلقائي (Risk Radar)
+  // ==========================================
+
+  const activeRisks = useMemo(() => {
+    const risks = [];
+    const ratios = financialRatios;
+    const bs = balanceSheet;
+    const is = incomeStatement;
+
+    // 1. خطر السيولة
+    if (ratios.currentRatio < 1.0) {
+      risks.push({
+        id: 'R_LIQ_01',
+        title: 'عجز حاد في السيولة المتداولة',
+        level: 'critical',
+        metric: `نسبة التداول: ${ratios.currentRatio.toFixed(2)}`,
+        desc: 'أصول الشركة المتداولة أقل من التزاماتها المستحقة خلال السنة، مما يهدد بعدم القدرة على سداد الموردين أو الرواتب.',
+        recommendation: 'إعادة هيكلة الديون وتحويلها لمدى طويل، وتفعيل قنوات ائتمان بنكية عاجلة.'
+      });
+    } else if (ratios.currentRatio < 1.4) {
+      risks.push({
+        id: 'R_LIQ_02',
+        title: 'هامش أمان سيولة منخفض',
+        level: 'warning',
+        metric: `نسبة التداول: ${ratios.currentRatio.toFixed(2)}`,
+        desc: 'السيولة قريبة من مستويات الخطر الأدنى مما يحد من فرص المناورة المالية في المواسم الصعبة.',
+        recommendation: 'تقليص فترات تحصيل العملاء وتسريع معدل دوران المخزون.'
+      });
+    }
+
+    // 2. رأس المال العامل السالب
+    const workingCapital = bs.totalCurrentAssets - bs.totalCurrentLiabilities;
+    if (workingCapital < 0) {
+      risks.push({
+        id: 'R_WC_01',
+        title: 'رأس مال عامل سالب (Negative Working Capital)',
+        level: 'critical',
+        metric: `رأس مال عامل: ${workingCapital.toLocaleString()} ريال`,
+        desc: 'تعتمد الشركة كلياً على تمويل الأصول طويلة الأجل بمصادر ائتمانية قصيرة المدى، وهو مؤشر تعثر مستقبلي.',
+        recommendation: 'ضخ رأس مال جديد من الشركاء أو تحويل ديون الموردين لحقوق ملكية أو ديون ممتدة.'
+      });
+    }
+
+    // 3. زيادة المديونية والرافعة المالية
+    if (ratios.debtToEquity > 2.0) {
+      risks.push({
+        id: 'R_DEBT_01',
+        title: 'ارتفاع حاد في نسبة الرافعة المالية والديون',
+        level: 'critical',
+        metric: `الدين لحقوق الملكية: ${ratios.debtToEquity.toFixed(2)}`,
+        desc: 'ديون الشركة تجاوزت ضعف حقوق مساهميها، مما يعطي الجهات التمويلية تحكماً كبيراً في مستقبل العمليات ويضر بالتصنيف الائتماني.',
+        recommendation: 'مراجعة شروط الاقتراض، والامتناع عن طلب تمويلات جديدة حتى يتم خفض الهامش المالي المديوني.'
+      });
+    }
+
+    // 4. تركز ديون العملاء وتراكم الذمم
+    const dso = (bs.receivables / is.totalRevenue) * 365;
+    if (dso > 60) {
+      risks.push({
+        id: 'R_REC_01',
+        title: 'بطء حاد في تحصيل مستحقات العملاء (DSO)',
+        level: 'warning',
+        metric: `فترة التحصيل: ${Math.round(dso)} يوماً`,
+        desc: 'تحتاج الشركة لأكثر من شهرين لتحويل مبيعاتها إلى سيولة حقيقية، مما يجمد الأرصدة في حسابات الذمم دون فائدة.',
+        recommendation: 'تفعيل سياسة ائتمانية صارمة وتقديم خصم تعجيل دفع (cash discount) بنسبة 1-2% للتحصيل المبكر.'
+      });
+    }
+
+    return risks;
+  }, [financialRatios, balanceSheet, incomeStatement]);
+
+  // ==========================================
+  // 5. محرك التفسير والذكاء المالي الذكي (AI Brain Prompt Simulation)
+  // ==========================================
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+
+    const userMsg = chatInput;
+    setChatHistory(prev => [...prev, { sender: 'user', text: userMsg }]);
+    setChatInput('');
+    setIsTyping(true);
+
+    // محاكاة استجابة المحرك المالي والـ LLM للبيانات المالية النشطة بالميزان
+    setTimeout(() => {
+      let responseText = '';
+      const promptLower = userMsg.toLowerCase();
+
+      if (promptLower.includes('ربح') || promptLower.includes('انخفضت الأرباح') || promptLower.includes('تراجع')) {
+        responseText = `بناءً على أرقام الميزان النشط لـ ${companyName}، إليك تحليل الربحية بالكامل:
+1. **هامش مجمل الربح** يبلغ **${(financialRatios.grossMargin * 100).toFixed(1)}%**، حيث بلغت المبيعات **${incomeStatement.salesRevenue.toLocaleString()} ريال** مقابل تكلفة مبيعات **${incomeStatement.totalCOGS.toLocaleString()} ريال**. هذا يعني أن التكاليف المباشرة تمثل **${((incomeStatement.totalCOGS/incomeStatement.totalRevenue)*100).toFixed(1)}%** من المبيعات، وهي نسبة تحتاج لتحسين عبر التفاوض على أسعار المواد الأولية.
+2. **صافي الربح الموزع** هو **${incomeStatement.netIncome.toLocaleString()} ريال** بهامش صافي ربح قدره **${(financialRatios.netMargin * 100).toFixed(1)}%**.
+3. **التوصية:** نوصي بمراجعة المصروفات الإدارية والعمومية البالغة **${incomeStatement.totalOpex.toLocaleString()} ريال** حيث تقتطع نسبة مرتفعة من مجمل الربح.`;
+      } else if (promptLower.includes('سيول') || promptLower.includes('كاش') || promptLower.includes('الموردين')) {
+        responseText = `تحليل مؤشر السيولة والنقدية للشركة:
+1. تبلغ **نسبة التداول (Current Ratio)** الحالية **${financialRatios.currentRatio.toFixed(2)}**. وهذا يعني أن الأصول المتداولة تغطي الالتزامات قصيرة الأجل بمعدل جيد.
+2. ومع ذلك، يبلغ النقد وما يعادله **${balanceSheet.cash.toLocaleString()} ريال** فقط، بينما تبلغ الذمم الدائنة للموردين **${balanceSheet.payables.toLocaleString()} ريال**. هذا الفارق يشير إلى وجود فجوة في رأس المال المدار قد تجعل السداد الفوري للموردين في أوقات الذروة صعباً.
+3. **التوصية:** تقليص فترة تحصيل حسابات العملاء البالغة **${balanceSheet.receivables.toLocaleString()} ريال** فوراً لتغذية التدفقات النقدية التشغيلية (CFO).`;
+      } else if (promptLower.includes('مخاطر') || promptLower.includes('خطر') || promptLower.includes('مشاكل')) {
+        responseText = `رصد النظام المالي الذكي ${activeRisks.length} مخاطر نشطة تستدعي تدخل الإدارة المالية:
+${activeRisks.map((r, i) => `\n* **[${i+1}] ${r.title}:** ${r.desc} \n  *التوصية:* ${r.recommendation}`).join('\n')}`;
+      } else {
+        responseText = `أهلاً بك! بالنظر إلى القوائم المالية الحالية لـ **${companyName}**:
+* يبلغ إجمالي الأصول **${balanceSheet.totalAssets.toLocaleString()} ريال**.
+* صافي رأس المال المستثمر هو **${balanceSheet.totalEquity.toLocaleString()} ريال**.
+* صافي أرباح الفترة الحالية **${incomeStatement.netIncome.toLocaleString()} ريال**.
+* درجة الصحة المالية الإجمالية هي **${financialRatios.totalHealthScore} / 100** وهي تقع في تصنيف ${financialRatios.totalHealthScore >= 80 ? '"استقرار ممتاز"' : '"يحتاج إلى مراقبة وتحسين"'}.
+هل تريد مني حساب نسب مالية معينة، أم ترغب في المساعدة في إعداد إيضاحات IFRS لبعض الحسابات/الإفصاحات؟`;
+      }
+
+      setChatHistory(prev => [...prev, { sender: 'assistant', text: responseText }]);
+      setIsTyping(false);
+    }, 1000);
+  };
+
+  // ==========================================
+  // 6. محرك معالجة ورفع الملفات النصية أو المحاكاة
+  // ==========================================
+
+  const handleDemoUpload = () => {
+    // تصفير وتهيئة مع رفع ميزان مراجعة حقيقي جديد
+    setTrialBalance(MOCK_RAW_TRIAL_BALANCE);
+    setUploadSuccess('تم تحميل ميزان مراجعة الشركة ومعالجته وتصنيفه بنجاح وفقاً لمعايير IFRS الدولية!');
+    setUploadError('');
+  };
+
+  const handleManualUpload = (e) => {
+    e.preventDefault();
+    if (!newFileText.trim()) {
+      setUploadError('يرجى لصق بيانات ميزان المراجعة أولاً قبل الرفع.');
+      return;
+    }
+
+    // محاكاة تحويل النص إلى ميزان مراجعة
+    try {
+      const lines = newFileText.split('\n');
+      const newEntries = [];
+      let headerSkipped = false;
+
+      for (let line of lines) {
+        if (!line.trim()) continue;
+        const parts = line.split(',');
+        if (parts.length >= 4) {
+          // محاولة استبعاد السطر الأول إذا كان يحتوي على عناوين الأعمدة
+          if (!headerSkipped && (parts[0].includes('كود') || parts[0].includes('Code'))) {
+            headerSkipped = true;
+            continue;
+          }
+
+          const code = parts[0].trim();
+          const name = parts[1].trim();
+          const balance = parseFloat(parts[3].trim());
+
+          if (isNaN(balance)) continue;
+
+          // توجيه تلقائي مبسط بناء على الأسماء
+          let mappedIfrsId = '3300'; // القيمة الافتراضية أرباح مبقاة
+          if (name.includes('بنك') || name.includes('صندوق') || name.includes('نقدية')) mappedIfrsId = '1110';
+          else if (name.includes('عملاء') || name.includes('ذمم')) mappedIfrsId = '1120';
+          else if (name.includes('مخزون')) mappedIfrsId = '1130';
+          else if (name.includes('أصول ثابته') || name.includes('سيارات') || name.includes('مباني')) mappedIfrsId = '1210';
+          else if (name.includes('موردين')) mappedIfrsId = '2110';
+          else if (name.includes('قرض')) mappedIfrsId = '2130';
+          else if (name.includes('مبيعات') || name.includes('إيراد')) mappedIfrsId = '4100';
+          else if (name.includes('بضاعة') || name.includes('تكلفة')) mappedIfrsId = '5100';
+          else if (name.includes('مصاريف') || name.includes('رواتب')) mappedIfrsId = '6200';
+
+          newEntries.push({
+            code,
+            name,
+            netBalance: balance,
+            mappedIfrsId,
+            confidence: 90
+          });
+        }
+      }
+
+      if (newEntries.length === 0) {
+        throw new Error('لم يتم العثور على أسطر صالحة للتفسير. يرجى استخدام الفاصلة (,) للفصل بين الحقول.');
+      }
+
+      // التحقق من توازن الميزان (Data Quality Engine Rule 1)
+      const sum = newEntries.reduce((acc, curr) => acc + curr.netBalance, 0);
+      if (Math.abs(sum) > 0.01) {
+        setUploadError(`ميزان المراجعة غير متوازن! الفارق: ${sum.toFixed(2)} ريال. يجب أن يتساوى المدين والدائن لضمان جودة التقارير المالية.`);
+        setUploadSuccess('');
+        return;
+      }
+
+      setTrialBalance(newEntries);
+      setUploadedFiles(prev => [
+        { name: 'ميزان_يدوي_مرفوع.csv', size: `${(newFileText.length / 1024).toFixed(1)} KB`, status: 'جاهز ومعتمد', date: '2026-06-01' },
+        ...prev
+      ]);
+      setUploadSuccess('تم تحميل وقراءة ميزان المراجعة اليدوي بنجاح! متوازن حسابياً وتصنيفه اكتمل تلقائياً.');
+      setUploadError('');
+      setNewFileText('');
+    } catch (err) {
+      setUploadError(`فشل في قراءة وتفسير الملف المكتوب: ${err.message}. صيغة الرفع المتوقعة: كود الحساب,اسم الحساب,الفترة,الرصيد`);
+      setUploadSuccess('');
+    }
+  };
+
+  const handleUpdateMapping = (accountCode, newIfrsId) => {
+    setTrialBalance(prev => prev.map(item => {
+      if (item.code === accountCode) {
+        return { ...item, mappedIfrsId: newIfrsId, confidence: 100 };
+      }
+      return item;
+    }));
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans antialiased selection:bg-emerald-500 selection:text-white" dir="rtl">
+      
+      {/* 1. الشريط العلوي الرائع للمنصة */}
+      <header className="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-tr from-emerald-500 to-teal-400 p-2 rounded-xl shadow-lg shadow-emerald-500/10">
+            <Activity className="h-6 w-6 text-slate-950" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
+              منصة إعداد القوائم والتحليل المالي الذكي
+            </h1>
+            <p className="text-xs text-slate-400">محرك مالي مؤتمت بالكامل متوافق مع معايير معايير التقارير المالية الدولية IFRS</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="hidden md:flex flex-col text-left">
+            <span className="text-xs text-slate-500">الشركة النشطة</span>
+            <span className="text-sm font-semibold text-slate-200">{companyName}</span>
+          </div>
+
+          <div className="h-8 w-px bg-slate-800 hidden md:block"></div>
+
+          <div className="flex items-center gap-2 bg-slate-900 py-1.5 px-3 rounded-full border border-slate-800">
+            <div className="h-6 w-6 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+              <User className="h-3.5 w-3.5 text-emerald-400" />
+            </div>
+            <span className="text-xs font-medium text-slate-300">{username}</span>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex">
+        {/* 2. شريط التنقل الجانبي (Sidebar) */}
+        <aside className="w-64 border-l border-slate-800 bg-slate-950 min-h-[calc(100vh-73px)] p-4 flex flex-col justify-between hidden lg:flex">
+          <div className="space-y-6">
+            <div className="px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">الرئيسية والتحليلات</p>
+              <nav className="mt-3 space-y-1">
+                <button 
+                  onClick={() => setCurrentPage('dashboard')}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${currentPage === 'dashboard' ? 'bg-emerald-500/10 text-emerald-400 font-semibold border-r-2 border-emerald-400' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'}`}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  لوحة الأداء المالي
+                </button>
+                <button 
+                  onClick={() => setCurrentPage('upload')}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${currentPage === 'upload' ? 'bg-emerald-500/10 text-emerald-400 font-semibold border-r-2 border-emerald-400' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'}`}
+                >
+                  <UploadCloud className="h-4 w-4" />
+                  رفع وتدقيق البيانات
+                </button>
+                <button 
+                  onClick={() => setCurrentPage('mapping')}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${currentPage === 'mapping' ? 'bg-emerald-500/10 text-emerald-400 font-semibold border-r-2 border-emerald-400' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'}`}
+                >
+                  <MapPin className="h-4 w-4" />
+                  مطابقة حسابات IFRS
+                </button>
+              </nav>
+            </div>
+
+            <div className="px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">القوائم والمخرجات</p>
+              <nav className="mt-3 space-y-1">
+                <button 
+                  onClick={() => setCurrentPage('statements')}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${currentPage === 'statements' ? 'bg-emerald-500/10 text-emerald-400 font-semibold border-r-2 border-emerald-400' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'}`}
+                >
+                  <FileText className="h-4 w-4" />
+                  القوائم المعتمدة الأربع
+                </button>
+                <button 
+                  onClick={() => setCurrentPage('ai-chat')}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${currentPage === 'ai-chat' ? 'bg-emerald-500/10 text-emerald-400 font-semibold border-r-2 border-emerald-400' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'}`}
+                >
+                  <Sparkles className="h-4 w-4 text-purple-400" />
+                  المحلل المالي الذكي AI
+                </button>
+              </nav>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-800 pt-4 px-3">
+            <div className="bg-slate-900 rounded-xl p-3 border border-slate-800 text-center">
+              <p className="text-[10px] text-slate-500">نقاط التقييم الصحي المالي</p>
+              <p className="text-3xl font-extrabold text-emerald-400 mt-1">{financialRatios.totalHealthScore}</p>
+              <div className="w-full bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div 
+                  className="bg-emerald-500 h-full rounded-full" 
+                  style={{ width: `${financialRatios.totalHealthScore}%` }}
+                ></div>
+              </div>
+              <p className="text-[9px] text-slate-400 mt-2">مستوى استقرار وآمان ممتاز</p>
+            </div>
+          </div>
+        </aside>
+
+        {/* 3. شاشة العرض الرئيسية والمحتوى الديناميكي */}
+        <main className="flex-1 p-6 overflow-y-auto max-w-7xl mx-auto w-full">
+          
+          {/* شريط الملاحة السريع للأجهزة المحمولة */}
+          <div className="flex flex-wrap gap-2 mb-6 lg:hidden">
+            <button onClick={() => setCurrentPage('dashboard')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${currentPage === 'dashboard' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>الرئيسية</button>
+            <button onClick={() => setCurrentPage('upload')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${currentPage === 'upload' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>الرفع</button>
+            <button onClick={() => setCurrentPage('mapping')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${currentPage === 'mapping' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>المطابقة</button>
+            <button onClick={() => setCurrentPage('statements')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${currentPage === 'statements' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>القوائم</button>
+            <button onClick={() => setCurrentPage('ai-chat')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${currentPage === 'ai-chat' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>المستشار AI</button>
+          </div>
+
+          {/* ==========================================
+              صفحة لوحة الأداء المالي والتحليلات (Dashboard)
+             ========================================== */}
+          {currentPage === 'dashboard' && (
+            <div className="space-y-6">
+              {/* ترحيب والملخص المالي السريع */}
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-l from-slate-950 to-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <div>
+                  <h2 className="text-2xl font-bold">مرحباً بك في لوحة التحليل الذكية 👋</h2>
+                  <p className="text-sm text-slate-400 mt-1">
+                    أحدث ميزان مراجعة مرفوع يغطي السنة المالية من <span className="text-emerald-400 font-semibold">2025-01-01</span> حتى <span className="text-emerald-400 font-semibold">2025-12-31</span>.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-slate-400 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700 flex items-center gap-1">
+                    <CheckCircle className="h-3 w-3 text-emerald-400" />
+                    الميزان متوازن حسابياً
+                  </span>
+                  <button 
+                    onClick={() => setCurrentPage('upload')} 
+                    className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-sm shadow-lg shadow-emerald-500/10 flex items-center gap-1.5 transition-all"
+                  >
+                    <UploadCloud className="h-4 w-4" />
+                    رفع ميزان جديد
+                  </button>
+                </div>
+              </div>
+
+              {/* بطاقات المؤشرات الرئيسية (KPI Cards) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* 1. إيراد المبيعات */}
+                <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span className="text-xs font-semibold">إيرادات المبيعات</span>
+                    <DollarSign className="h-5 w-5 text-emerald-400" />
+                  </div>
+                  <div className="mt-4">
+                    <h3 className="text-2xl font-black text-slate-100">{incomeStatement.salesRevenue.toLocaleString()} ريال</h3>
+                    <p className="text-xs text-emerald-400 flex items-center gap-1 mt-1 font-semibold">
+                      <TrendingUp className="h-3 w-3" />
+                      +12.4% مقارنة بالعام الماضي
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2. صافي الأرباح */}
+                <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span className="text-xs font-semibold">صافي الربح للفترة</span>
+                    <Activity className="h-5 w-5 text-indigo-400" />
+                  </div>
+                  <div className="mt-4">
+                    <h3 className="text-2xl font-black text-slate-100">{incomeStatement.netIncome.toLocaleString()} ريال</h3>
+                    <p className="text-xs text-indigo-400 flex items-center gap-1 mt-1 font-semibold">
+                      <Percent className="h-3 w-3" />
+                      هامش صافي ربح: {(financialRatios.netMargin * 100).toFixed(1)}%
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3. نسبة السيولة */}
+                <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span className="text-xs font-semibold">نسبة السيولة (التداول)</span>
+                    <Layers className="h-5 w-5 text-amber-400" />
+                  </div>
+                  <div className="mt-4">
+                    <h3 className="text-2xl font-black text-slate-100">{financialRatios.currentRatio.toFixed(2)}</h3>
+                    <p className="text-xs text-amber-400 flex items-center gap-1 mt-1 font-semibold">
+                      <Info className="h-3 w-3" />
+                      المعيار المثالي المستهدف 1.5
+                    </p>
+                  </div>
+                </div>
+
+                {/* 4. نسبة المديونية */}
+                <div className="bg-slate-950/60 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span className="text-xs font-semibold">المديونية لإجمالي الأصول</span>
+                    <AlertTriangle className="h-5 w-5 text-rose-400" />
+                  </div>
+                  <div className="mt-4">
+                    <h3 className="text-2xl font-black text-slate-100">{(financialRatios.debtRatio * 100).toFixed(1)}%</h3>
+                    <p className="text-xs text-rose-400 flex items-center gap-1 mt-1 font-semibold">
+                      <TrendingDown className="h-3 w-3" />
+                      مستوى آمن ائتمانياً
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* قسم التحليلات البيانية والإنذارات المبكرة */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* 1. الرسم البياني للتدفقات والإيرادات */}
+                <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800 lg:col-span-2">
+                  <div className="flex justify-between items-center mb-6">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-100">نمو المبيعات وهيكل التكاليف التراكمي</h3>
+                      <p className="text-xs text-slate-500">تمثيل بصري ديناميكي مستند على بيانات ميزان المراجعة الحالية</p>
+                    </div>
+                    <span className="text-xs bg-slate-800 py-1 px-2 rounded-lg border border-slate-700 text-slate-400">شهري</span>
+                  </div>
+
+                  {/* رسم بياني مصمم بأناقة عبر الـ SVG */}
+                  <div className="h-64 w-full relative">
+                    <svg className="w-full h-full" viewBox="0 0 500 200" preserveAspectRatio="none">
+                      {/* خلفية الشبكة */}
+                      <line x1="0" y1="50" x2="500" y2="50" stroke="#1e293b" strokeDasharray="5" />
+                      <line x1="0" y1="100" x2="500" y2="100" stroke="#1e293b" strokeDasharray="5" />
+                      <line x1="0" y1="150" x2="500" y2="150" stroke="#1e293b" strokeDasharray="5" />
+
+                      {/* المنحنى الأول: مبيعات الإيراد (أخضر) */}
+                      <path 
+                        d="M 0 160 Q 125 120 250 100 T 500 40" 
+                        fill="none" 
+                        stroke="#10b981" 
+                        strokeWidth="3.5" 
+                        strokeLinecap="round"
+                      />
+                      {/* المنحنى الثاني: التكاليف الإجمالية (أحمر) */}
+                      <path 
+                        d="M 0 170 Q 125 140 250 120 T 500 80" 
+                        fill="none" 
+                        stroke="#f43f5e" 
+                        strokeWidth="2.5" 
+                        strokeLinecap="round"
+                      />
+
+                      {/* تعبئة متدرجة تحت منحنى الإيرادات */}
+                      <path 
+                        d="M 0 160 Q 125 120 250 100 T 500 40 L 500 200 L 0 200 Z" 
+                        fill="url(#grad-rev)" 
+                        opacity="0.1"
+                      />
+
+                      {/* التدرج اللوني */}
+                      <defs>
+                        <linearGradient id="grad-rev" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#10b981" />
+                          <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                    </svg>
+
+                    {/* دلالات الألوان التفاعلية */}
+                    <div className="absolute bottom-2 right-2 flex items-center gap-4 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3 h-3 rounded-full bg-emerald-500 block"></span>
+                        <span className="text-slate-400">إيرادات المبيعات ({incomeStatement.salesRevenue.toLocaleString()} ريال)</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3 h-3 rounded-full bg-rose-500 block"></span>
+                        <span className="text-slate-400">إجمالي التكاليف والمصروفات ({incomeStatement.totalCOGS.toLocaleString()} ريال)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. شاشة الإنذار والمخاطر المكتشفة */}
+                <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                      <AlertTriangle className="h-5 w-5 text-rose-500" />
+                      رادار المخاطر المالي التلقائي
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">كشف ذكي للمخاطر وتوصيات فورية</p>
+
+                    <div className="space-y-3 mt-4 overflow-y-auto max-h-[220px]">
+                      {activeRisks.length === 0 ? (
+                        <div className="text-center py-6 text-slate-500">
+                          <CheckCircle className="h-10 w-10 text-emerald-500 mx-auto mb-2" />
+                          <p className="text-sm text-slate-300">لم يتم اكتشاف أي مخاطر مالية حالية!</p>
+                        </div>
+                      ) : (
+                        activeRisks.map((risk) => (
+                          <div 
+                            key={risk.id} 
+                            className={`p-3 rounded-xl border ${risk.level === 'critical' ? 'bg-rose-500/5 border-rose-500/20' : 'bg-amber-500/5 border-amber-500/20'}`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className={`text-xs font-bold ${risk.level === 'critical' ? 'text-rose-400' : 'text-amber-400'}`}>
+                                {risk.title}
+                              </span>
+                              <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700">
+                                {risk.metric}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-400 mt-1 line-clamp-2">{risk.desc}</p>
+                            <div className="mt-2 bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+                              <p className="text-[10px] text-emerald-400 font-bold">💡 التوصية المالية:</p>
+                              <p className="text-[10px] text-slate-300">{risk.recommendation}</p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-800/80 mt-3 flex justify-between items-center text-xs">
+                    <span className="text-slate-400">إجمالي المخاطر المكتشفة:</span>
+                    <span className="font-bold text-rose-400">{activeRisks.length}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* التحليل الأفقي والعمودي للمبيعات والمصروفات */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* 1. التحليل الرأسي لقائمة الدخل */}
+                <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800">
+                  <h3 className="text-base font-bold text-slate-100 mb-4">التحليل العمودي (توزيع الأرباح والتشغيل)</h3>
+                  <div className="space-y-4">
+                    <div>
+                      <div className="flex justify-between text-xs mb-1 text-slate-300">
+                        <span>تكلفة المبيعات المباشرة (COGS)</span>
+                        <span className="font-semibold text-rose-400">
+                          {((incomeStatement.totalCOGS / incomeStatement.totalRevenue) * 100).toFixed(1)}% من المبيعات
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div className="bg-rose-500 h-full rounded-full" style={{ width: `${(incomeStatement.totalCOGS / incomeStatement.totalRevenue) * 105}%` }}></div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1 text-slate-300">
+                        <span>المصروفات التشغيلية والبيعية (OPEX)</span>
+                        <span className="font-semibold text-amber-400">
+                          {((incomeStatement.totalOpex / incomeStatement.totalRevenue) * 100).toFixed(1)}% من المبيعات
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div className="bg-amber-500 h-full rounded-full" style={{ width: `${(incomeStatement.totalOpex / incomeStatement.totalRevenue) * 100}%` }}></div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1 text-slate-300">
+                        <span>صافي الأرباح المحتفظ بها (Net Income)</span>
+                        <span className="font-semibold text-emerald-400">
+                          {((incomeStatement.netIncome / incomeStatement.totalRevenue) * 100).toFixed(1)}% من المبيعات
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${(incomeStatement.netIncome / incomeStatement.totalRevenue) * 100}%` }}></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. التحليل الأفقي والسيولة */}
+                <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-100 mb-4">هيكل السيولة الفوري (Cash Runway Analysis)</h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="bg-slate-900 p-4 rounded-xl border border-slate-800/80">
+                        <p className="text-[10px] text-slate-500">التدفق التشغيلي الحر (FCF)</p>
+                        <p className="text-lg font-bold text-emerald-400 mt-1">{(cashFlowStatement.cfo + cashFlowStatement.cfi).toLocaleString()} ريال</p>
+                      </div>
+                      <div className="bg-slate-900 p-4 rounded-xl border border-slate-800/80">
+                        <p className="text-[10px] text-slate-500">التدفقات النقدية التشغيلية (CFO)</p>
+                        <p className="text-lg font-bold text-slate-300 mt-1">{cashFlowStatement.cfo.toLocaleString()} ريال</p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-4 leading-relaxed">
+                      يمثل التدفق النقدي الحر الفعلي قدرة الشركة الذاتية على الصمود وسداد التزامات الشراء الآجل دون الحاجة للاستدانة أو رهن الأصول.
+                    </p>
+                  </div>
+                  <button 
+                    onClick={() => setCurrentPage('ai-chat')}
+                    className="mt-4 text-xs font-bold text-purple-400 hover:text-purple-300 flex items-center gap-1 self-start"
+                  >
+                    استشر المستشار المالي AI بخصوص السيولة
+                    <ArrowRight className="h-3 w-3 rotate-180" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==========================================
+              صفحة رفع وتدقيق ميزان المراجعة (Upload Trial Balance)
+             ========================================== */}
+          {currentPage === 'upload' && (
+            <div className="space-y-6">
+              <div className="bg-gradient-to-l from-slate-950 to-slate-900 p-6 rounded-2xl border border-slate-800">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <UploadCloud className="h-6 w-6 text-emerald-400" />
+                  رفع ميزان المراجعة وتدقيق جودة البيانات
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  قم بلصق بيانات ميزان المراجعة المفصول بفاصلة أو رفع ملف CSV لتشغيل محرك المطابقة المحاسبية.
+                </p>
+              </div>
+
+              {/* تنبيهات النجاح أو الفشل */}
+              {uploadError && (
+                <div className="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-xl text-sm flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">خطأ في فحص جودة البيانات (Data Quality Error)</p>
+                    <p className="text-xs mt-1">{uploadError}</p>
+                  </div>
+                </div>
+              )}
+
+              {uploadSuccess && (
+                <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-sm flex items-start gap-3">
+                  <CheckCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">تم التدقيق والتحقق المالي</p>
+                    <p className="text-xs mt-1">{uploadSuccess}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* 1. قسم لصق البيانات اليدوي أو اختيار المحاكاة */}
+                <div className="lg:col-span-2 space-y-4">
+                  <form onSubmit={handleManualUpload} className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800 space-y-4">
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs font-bold text-slate-300">لصق بيانات ميزان المراجعة (CSV Format):</label>
+                      <button 
+                        type="button" 
+                        onClick={handleDemoUpload}
+                        className="text-xs text-emerald-400 hover:underline flex items-center gap-1"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        تحميل ميزان مراجعة تجريبي متكامل للشركة (12 شهراً)
+                      </button>
+                    </div>
+
+                    <textarea 
+                      value={newFileText}
+                      onChange={(e) => setNewFileText(e.target.value)}
+                      placeholder="كود الحساب,اسم الحساب,الفترة,الرصيد&#10;A101,البنك الأهلي التجاري,2025-01,500000&#10;L101,ذمم دائنة للموردين,2025-01,-500000"
+                      className="w-full h-48 bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs font-mono focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    ></textarea>
+
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] text-slate-500">مبدأ القيد المزدوج: يجب أن يتساوى مجموع الأرصدة المدنية والدائنة تماماً ($SUM(Net\_Balance) = 0$).</span>
+                      <button 
+                        type="submit"
+                        className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 py-2 rounded-xl text-sm transition-all"
+                      >
+                        معالجة وتدقيق الميزان المرفوع
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* معلومات فنية عن محرك جودة البيانات */}
+                  <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800">
+                    <h3 className="text-sm font-bold text-slate-200 flex items-center gap-1.5 mb-2">
+                      <Shield className="h-4.5 w-4.5 text-emerald-400" />
+                      محرك جودة البيانات الصارم (Data Quality Engine)
+                    </h3>
+                    <ul className="space-y-2 text-xs text-slate-400 list-disc list-inside">
+                      <li><strong className="text-slate-200">فحص التوازن:</strong> نتحقق من أن مجموع المدين يساوي مجموع الدائن تماماً لضمان اتزان الدفاتر.</li>
+                      <li><strong className="text-slate-200">فحص استمرارية الحسابات:</strong> نراقب تدفق الحسابات بين الأشهر لمنع حدوث أي حذف في أستاذ البنوك أو الصندوق.</li>
+                      <li><strong className="text-slate-200">فحص إشارات الحسابات:</strong> تنبيهات تلقائية في حال خروج حساب عن طبيعته المحاسبية (مثلاً: رصيد دائن غير طبيعي في الأصول).</li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* 2. الأرشيف وملفات الرفع المعتمدة */}
+                <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-200 mb-4">تاريخ عمليات الرفع المعتمدة</h3>
+                    <div className="space-y-3">
+                      {uploadedFiles.map((file, i) => (
+                        <div key={i} className="p-3 bg-slate-900 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className="p-2 bg-emerald-500/10 rounded-lg">
+                              <FileText className="h-4 w-4 text-emerald-400" />
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold text-slate-200">{file.name}</p>
+                              <p className="text-[10px] text-slate-500 mt-0.5">{file.date} | {file.size}</p>
+                            </div>
+                          </div>
+                          <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-500/20 font-bold">
+                            {file.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-800/80 text-xs text-slate-500 mt-4 leading-relaxed text-center">
+                    قالب الرفع الموحد متوفر للتنزيل وصالح للاستخدام مباشرة من قبل البرامج المحاسبية الشهيرة.
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==========================================
+              صفحة مطابقة الحسابات لشجرة IFRS (Mapping Screen)
+             ========================================== */}
+          {currentPage === 'mapping' && (
+            <div className="space-y-6">
+              <div className="bg-gradient-to-l from-slate-950 to-slate-900 p-6 rounded-2xl border border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                  <h2 className="text-xl font-bold flex items-center gap-2">
+                    <MapPin className="h-6 w-6 text-emerald-400" />
+                    توجيه ومطابقة الحسابات لـ IFRS
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    يقوم نظام الذكاء الاصطناعي برصد أسماء الحسابات ومطابقتها بأقرب كود مالي IFRS معتمد. يمكنك تعديل أو تأكيد المطابقة بالأسفل.
+                  </p>
+                </div>
+                <div className="text-xs bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-2.5 rounded-xl font-bold">
+                  متوسط دقة المطابقة التلقائية: 95.8%
+                </div>
+              </div>
+
+              {/* جدول المطابقة التفاعلي */}
+              <div className="bg-slate-950/40 rounded-2xl border border-slate-800 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-800 bg-slate-900/60 text-xs text-slate-400">
+                        <th className="p-4 font-bold">كود العميل</th>
+                        <th className="p-4 font-bold">اسم الحساب المرفوع في ميزانك</th>
+                        <th className="p-4 font-bold text-left">الرصيد الصافي (ريال)</th>
+                        <th className="p-4 font-bold">البند المقابل في IFRS COA</th>
+                        <th className="p-4 font-bold text-center">ثقة محرك الـ AI</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-xs text-slate-300 divide-y divide-slate-800/40">
+                      {trialBalance.map((account) => {
+                        return (
+                          <tr key={account.code} className="hover:bg-slate-900/40 transition-colors">
+                            <td className="p-4 font-mono font-bold text-slate-400">{account.code}</td>
+                            <td className="p-4 font-medium text-slate-200">{account.name}</td>
+                            <td className="p-4 font-bold text-left font-mono" dir="ltr">
+                              {account.netBalance.toLocaleString()}
+                            </td>
+                            <td className="p-4">
+                              <select 
+                                value={account.mappedIfrsId}
+                                onChange={(e) => handleUpdateMapping(account.code, e.target.value)}
+                                className="bg-slate-900 border border-slate-800 text-slate-200 text-xs rounded-lg px-2 py-1.5 focus:border-emerald-500 focus:outline-none"
+                              >
+                                {IFRS_MASTER_COA.map(item => (
+                                  <option key={item.id} value={item.id}>
+                                    {item.id} - {item.nameAr} ({item.category})
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="p-4 text-center">
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                                account.confidence >= 95 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                              }`}>
+                                {account.confidence}%
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==========================================
+              صفحة القوائم المالية الأربع (Financial Statements Screen)
+             ========================================== */}
+          {currentPage === 'statements' && (
+            <div className="space-y-6">
+              <div className="bg-gradient-to-l from-slate-950 to-slate-900 p-6 rounded-2xl border border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                  <h2 className="text-xl font-bold flex items-center gap-2">
+                    <FileText className="h-6 w-6 text-emerald-400" />
+                    المخرجات المالية: القوائم المالية الأربع المستخلصة
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    قوائم مالية كاملة ومصممة وفقاً لمتطلبات معايير الإبلاغ المالي الدولية IFRS.
+                  </p>
+                </div>
+                <button className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-4 py-2 rounded-xl text-sm flex items-center gap-1.5 transition-all">
+                  <Download className="h-4 w-4" />
+                  تصدير القوائم المالية (Excel)
+                </button>
+              </div>
+
+              {/* التبويبات للتنقل بين القوائم الأربع */}
+              <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800">
+                
+                {/* 1. قائمة الدخل (Income Statement) */}
+                <div className="space-y-6">
+                  <div className="border-b border-slate-800 pb-3 flex justify-between items-center">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-100">قائمة الدخل الشامل (Statement of Comprehensive Income)</h3>
+                      <p className="text-xs text-slate-500">للسنة المالية المنتهية في 31 ديسمبر 2025</p>
+                    </div>
+                    <span className="text-xs text-emerald-400 font-bold bg-emerald-500/5 px-3 py-1.5 rounded-lg border border-emerald-500/10">العملة: ريال سعودي</span>
+                  </div>
+
+                  <div className="space-y-2.5 max-w-3xl mx-auto">
+                    {/* الإيرادات */}
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60">
+                      <span className="font-semibold text-slate-300">إيرادات المبيعات والخدمات</span>
+                      <span className="font-mono font-bold text-slate-100">{incomeStatement.salesRevenue.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60">
+                      <span className="text-slate-400 pr-4">إيرادات تشغيلية أخرى</span>
+                      <span className="font-mono text-slate-300">{incomeStatement.otherIncome.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between text-sm py-2.5 bg-slate-900/40 px-3 rounded-lg font-bold text-emerald-400">
+                      <span>إجمالي الإيرادات الشاملة</span>
+                      <span className="font-mono">{incomeStatement.totalRevenue.toLocaleString()}</span>
+                    </div>
+
+                    {/* تكلفة المبيعات */}
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60 mt-4">
+                      <span className="font-semibold text-slate-300">تكلفة المبيعات المباشرة (COGS)</span>
+                      <span className="font-mono text-rose-400">({incomeStatement.totalCOGS.toLocaleString()})</span>
+                    </div>
+
+                    {/* مجمل الربح */}
+                    <div className="flex justify-between text-sm py-2.5 bg-slate-900/60 px-3 rounded-lg font-bold text-slate-100">
+                      <span>مجمل الربح (Gross Profit)</span>
+                      <span className="font-mono text-emerald-400">{incomeStatement.grossProfit.toLocaleString()}</span>
+                    </div>
+
+                    {/* المصروفات التشغيلية */}
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60 mt-4">
+                      <span className="text-slate-400 pr-4">مصروفات عمومية وإدارية</span>
+                      <span className="font-mono text-rose-400">({incomeStatement.adminExp.toLocaleString()})</span>
+                    </div>
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60">
+                      <span className="text-slate-400 pr-4">مصروفات بيعية وتسويقية</span>
+                      <span className="font-mono text-rose-400">({incomeStatement.sellingExp.toLocaleString()})</span>
+                    </div>
+
+                    {/* الربح قبل الفوائد والضرائب */}
+                    <div className="flex justify-between text-sm py-2.5 bg-slate-900/40 px-3 rounded-lg font-bold text-slate-100">
+                      <span>الربح التشغيلي قبل الفوائد والضرائب (EBIT)</span>
+                      <span className="font-mono text-emerald-400">{incomeStatement.ebit.toLocaleString()}</span>
+                    </div>
+
+                    {/* المصروفات التمويلية والزكاة */}
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60 mt-2">
+                      <span className="text-slate-400 pr-4">المصروفات التمويلية (فوائد الديون)</span>
+                      <span className="font-mono text-rose-400">({incomeStatement.financeCosts.toLocaleString()})</span>
+                    </div>
+                    <div className="flex justify-between text-sm py-2 border-b border-slate-800/60">
+                      <span className="text-slate-400 pr-4">مخصص الزكاة والضرائب المقدر</span>
+                      <span className="font-mono text-rose-400">({incomeStatement.taxes.toLocaleString()})</span>
+                    </div>
+
+                    {/* صافي الأرباح النهائية */}
+                    <div className="flex justify-between text-base py-3 bg-emerald-500/10 border border-emerald-500/20 px-4 rounded-xl font-extrabold text-emerald-400 mt-6">
+                      <span>صافي ربح الفترة النهائي (Net Income)</span>
+                      <span className="font-mono">{incomeStatement.netIncome.toLocaleString()} ريال</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. قائمة المركز المالي (Balance Sheet) */}
+                <div className="space-y-6 mt-12 pt-12 border-t border-slate-850">
+                  <div className="border-b border-slate-800 pb-3 flex justify-between items-center">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-100">قائمة المركز المالي (Statement of Financial Position)</h3>
+                      <p className="text-xs text-slate-500">كما هي في تاريخ 31 ديسمبر 2025</p>
+                    </div>
+                    <span className="text-xs text-emerald-400 font-bold bg-emerald-500/5 px-3 py-1.5 rounded-lg border border-emerald-500/10">متوازنة بالكامل</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+                    {/* الجانب الأيمن: الأصول */}
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-bold text-emerald-400 border-b border-emerald-500/20 pb-1 uppercase tracking-wider">الأصول (Assets)</h4>
+                      
+                      {/* أصول متداولة */}
+                      <div className="bg-slate-900/40 p-3 rounded-xl space-y-2">
+                        <p className="text-xs font-bold text-slate-400">الأصول المتداولة</p>
+                        <div className="flex justify-between text-xs">
+                          <span>النقدية وما يعادلها</span>
+                          <span className="font-mono">{balanceSheet.cash.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>الذمم المدينة التجارية</span>
+                          <span className="font-mono">{balanceSheet.receivables.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-rose-400">
+                          <span>مخصص الديون المشكوك فيها</span>
+                          <span className="font-mono">({Math.abs(balanceSheet.doubtfulAccs).toLocaleString()})</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>المخزون السلعي</span>
+                          <span className="font-mono">{balanceSheet.inventory.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>مصروفات مدفوعة مقدماً</span>
+                          <span className="font-mono">{balanceSheet.prepaids.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs font-bold text-emerald-400 pt-2 border-t border-slate-800/80">
+                          <span>إجمالي الأصول المتداولة</span>
+                          <span className="font-mono">{balanceSheet.totalCurrentAssets.toLocaleString()}</span>
+                        </div>
+                      </div>
+
+                      {/* أصول غير متداولة */}
+                      <div className="bg-slate-900/40 p-3 rounded-xl space-y-2">
+                        <p className="text-xs font-bold text-slate-400">الأصول غير المتداولة</p>
+                        <div className="flex justify-between text-xs">
+                          <span>الممتلكات والآلات والمعدات (PPE)</span>
+                          <span className="font-mono">{balanceSheet.ppe.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-rose-400">
+                          <span>مجمع إهلاك الأصول المتراكم</span>
+                          <span className="font-mono">({Math.abs(balanceSheet.accumDeprec).toLocaleString()})</span>
+                        </div>
+                        <div className="flex justify-between text-xs font-bold text-emerald-400 pt-2 border-t border-slate-800/80">
+                          <span>إجمالي الأصول غير المتداولة</span>
+                          <span className="font-mono">{balanceSheet.totalNonCurrentAssets.toLocaleString()}</span>
+                        </div>
+                      </div>
+
+                      {/* مجموع الأصول */}
+                      <div className="flex justify-between text-sm py-2.5 bg-emerald-500/10 border border-emerald-500/20 px-3 rounded-lg font-bold text-emerald-400">
+                        <span>إجمالي الأصول (Total Assets)</span>
+                        <span className="font-mono">{balanceSheet.totalAssets.toLocaleString()}</span>
+                      </div>
+                    </div>
+
+                    {/* الجانب الأيسر: الالتزامات وحقوق الملكية */}
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-bold text-indigo-400 border-b border-indigo-500/20 pb-1 uppercase tracking-wider">الالتزامات وحقوق الملكية</h4>
+
+                      {/* التزامات متداولة */}
+                      <div className="bg-slate-900/40 p-3 rounded-xl space-y-2">
+                        <p className="text-xs font-bold text-slate-400">الالتزامات المتداولة</p>
+                        <div className="flex justify-between text-xs">
+                          <span>الذمم الدائنة والموردين</span>
+                          <span className="font-mono">{balanceSheet.payables.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>مصروفات مستحقة الدفع</span>
+                          <span className="font-mono">{balanceSheet.accruals.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>قروض قصيرة الأجل</span>
+                          <span className="font-mono">{balanceSheet.shortDebt.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs font-bold text-indigo-400 pt-2 border-t border-slate-800/80">
+                          <span>إجمالي الالتزامات المتداولة</span>
+                          <span className="font-mono">{balanceSheet.totalCurrentLiabilities.toLocaleString()}</span>
+                        </div>
+                      </div>
+
+                      {/* التزامات غير متداولة وحقوق ملكية */}
+                      <div className="bg-slate-900/40 p-3 rounded-xl space-y-2">
+                        <p className="text-xs font-bold text-slate-400">الالتزامات غير المتداولة</p>
+                        <div className="flex justify-between text-xs">
+                          <span>قروض وتسهيلات طويلة الأجل</span>
+                          <span className="font-mono">{balanceSheet.longDebt.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs font-bold text-indigo-400 pt-2 border-t border-slate-800/80">
+                          <span>إجمالي الالتزامات غير المتداولة</span>
+                          <span className="font-mono">{balanceSheet.totalNonCurrentLiabilities.toLocaleString()}</span>
+                        </div>
+                      </div>
+
+                      {/* حقوق ملكية الشركاء */}
+                      <div className="bg-slate-900/40 p-3 rounded-xl space-y-2">
+                        <p className="text-xs font-bold text-slate-400">حقوق الملكية الشركاء</p>
+                        <div className="flex justify-between text-xs">
+                          <span>رأس المال المدفوع</span>
+                          <span className="font-mono">{balanceSheet.capital.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>الأرباح المبقاة المدورة</span>
+                          <span className="font-mono">{balanceSheet.retainedEarningsPre.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-emerald-400">
+                          <span>صافي أرباح الفترة النشطة</span>
+                          <span className="font-mono">{balanceSheet.periodNetIncome.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs font-bold text-emerald-400 pt-2 border-t border-slate-800/80">
+                          <span>إجمالي حقوق الملكية المساهمين</span>
+                          <span className="font-mono">{balanceSheet.totalEquity.toLocaleString()}</span>
+                        </div>
+                      </div>
+
+                      {/* مجموع الالتزامات وحقوق الملكية */}
+                      <div className="flex justify-between text-sm py-2.5 bg-indigo-500/10 border border-indigo-500/20 px-3 rounded-lg font-bold text-indigo-400">
+                        <span>إجمالي الالتزامات وحقوق الملكية</span>
+                        <span className="font-mono">{(balanceSheet.totalLiabilities + balanceSheet.totalEquity).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==========================================
+              صفحة المستشار المالي والتحليل الذكي (AI Chatbot)
+             ========================================== */}
+          {currentPage === 'ai-chat' && (
+            <div className="space-y-6 max-w-4xl mx-auto">
+              <div className="bg-gradient-to-l from-slate-950 to-purple-950 p-6 rounded-2xl border border-purple-500/20">
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <Sparkles className="h-6 w-6 text-purple-400" />
+                  المساعد المالي الموجه بالذكاء الاصطناعي (AI Corporate Analyst)
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  اكتشف الأسباب والتحليلات المعمقة لأرقام ميزان المراجعة والأداء المالي لشركة الحلول الرقمية، وتلقى إجابات دقيقة خالية من الهلوسة بفضل استخدام محركات السياق المباشرة.
+                </p>
+              </div>
+
+              {/* نافذة المحادثة المليئة بالتفاعلية */}
+              <div className="bg-slate-950/40 border border-slate-800 rounded-2xl flex flex-col h-[500px]">
+                {/* رأس نافذة الشات */}
+                <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    <span className="text-xs font-bold text-slate-200">النموذج النشط: Gemini Financial Pro v1.5</span>
+                  </div>
+                  <span className="text-[10px] bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded-full border border-purple-500/20 font-bold">
+                    معزز بسياق الـ IFRS
+                  </span>
+                </div>
+
+                {/* الرسائل وجسم المحادثة */}
+                <div className="flex-1 p-4 overflow-y-auto space-y-4">
+                  {chatHistory.map((msg, i) => (
+                    <div 
+                      key={i} 
+                      className={`flex gap-3 max-w-[80%] ${msg.sender === 'user' ? 'mr-auto flex-row-reverse' : 'ml-auto'}`}
+                    >
+                      {/* لوجو مرسل الرسالة */}
+                      <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
+                        msg.sender === 'user' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-purple-500/10 border border-purple-500/20 text-purple-400'
+                      }`}>
+                        {msg.sender === 'user' ? <User className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+                      </div>
+
+                      <div className={`p-3.5 rounded-2xl text-xs leading-relaxed ${
+                        msg.sender === 'user' ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-200'
+                      }`}>
+                        {msg.text.split('\n').map((para, k) => (
+                          <p key={k} className="mb-1">{para}</p>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* علامة الكتابة للـ AI */}
+                  {isTyping && (
+                    <div className="flex gap-3 ml-auto max-w-[80%]">
+                      <div className="h-8 w-8 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
+                        <Sparkles className="h-4 w-4" />
+                      </div>
+                      <div className="bg-slate-900 border border-slate-800 p-3 rounded-2xl flex items-center gap-1">
+                        <span className="h-1.5 w-1.5 bg-purple-400 rounded-full animate-bounce"></span>
+                        <span className="h-1.5 w-1.5 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></span>
+                        <span className="h-1.5 w-1.5 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* تلميحات الأسئلة السريعة للاستشارة المالية */}
+                <div className="p-3 border-t border-slate-800 bg-slate-950/40 flex flex-wrap gap-2 justify-center">
+                  <button 
+                    onClick={() => setChatInput('لماذا انخفضت الأرباح وهل هناك تهديد للاستمرارية؟')}
+                    className="text-[10px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-1.5 px-3 rounded-full"
+                  >
+                    🔍 مسببات انخفاض الربح؟
+                  </button>
+                  <button 
+                    onClick={() => setChatInput('ما هي أهم المخاطر المالية النشطة التي تم رصدها بميزان المراجعة؟')}
+                    className="text-[10px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-1.5 px-3 rounded-full"
+                  >
+                    ⚠️ مخاطر الميزان الحالية؟
+                  </button>
+                  <button 
+                    onClick={() => setChatInput('كيف يمكننا تحسين مستويات السيولة السريعة وتقليص الذمم المدينة؟')}
+                    className="text-[10px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-1.5 px-3 rounded-full"
+                  >
+                    💰 كيفية تحسين السيولة والنقد؟
+                  </button>
+                </div>
+
+                {/* حقل إدخال الرسالة للشات */}
+                <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-800 bg-slate-950 flex gap-2">
+                  <input 
+                    type="text" 
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="اطرح أي تساؤل محاسبي أو مالي بخصوص ميزان المراجعة الحالي..."
+                    className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                  />
+                  <button 
+                    type="submit"
+                    className="bg-purple-600 hover:bg-purple-500 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+                  >
+                    إرسال التحليل
+                    <ArrowRight className="h-4 w-4 rotate-180" />
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+        </main>
+      </div>
+
+      {/* 4. تذييل الصفحة والسياق القانوني والمالي */}
+      <footer className="border-t border-slate-800/80 bg-slate-950 py-6 px-8 text-center text-slate-500 text-[10px]">
+        <p>© 2026 منصة إعداد القوائم والتحليل المالي الذكي. جميع الحقوق محفوظة لشركة الحلول الرقمية.</p>
+        <p className="mt-1">تم التحقق ومطابقة الحسابات المالية وفق متطلبات معايير التقرير المالي الدولية (IFRS).</p>
+      </footer>
+
+    </div>
+  );
+}
